@@ -1,5 +1,5 @@
 # 1. Define the version
-ARG UBUNTU_RELEASE=24.04
+ARG UBUNTU_RELEASE=26.04
 
 # --- Stage 1: Build & Chisel ---
 FROM ubuntu:${UBUNTU_RELEASE} AS build
@@ -10,15 +10,15 @@ ARG UBUNTU_RELEASE
 
 # Install build tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc-14 g++-14 cmake git ninja-build ca-certificates libssl-dev curl tar \
+    gcc-16 g++-16 cmake git ninja-build ca-certificates libssl-dev curl tar \
     && rm -rf /var/lib/apt/lists/*
 
-# Tell CMake to use GCC 14
-ENV CC=gcc-14
-ENV CXX=g++-14
+# Tell CMake to use GCC 16
+ENV CC=gcc-16
+ENV CXX=g++-16
 
 # Install 'chisel' tool
-RUN curl -sSL https://github.com/canonical/chisel/releases/download/v1.0.0/chisel_v1.0.0_linux_amd64.tar.gz | tar -xz -C /usr/local/bin
+RUN curl -sSL https://github.com/canonical/chisel/releases/download/v1.4.2/chisel_v1.4.2_linux_amd64.tar.gz | tar -xz -C /usr/local/bin
 
 WORKDIR /app
 COPY . .
