@@ -24,6 +24,7 @@ namespace remote_scan
       {
          apiManagerConfig.plexConfig.servers.emplace_back(warp::ServerConfig{
             .serverName = plexServer.name,
+            .tracearrServerName = std::nullopt,
             .url = plexServer.url,
             .apiKey = plexServer.apiKey,
             .trackerUrl = "",
@@ -35,6 +36,7 @@ namespace remote_scan
       {
          apiManagerConfig.embyConfig.servers.emplace_back(warp::ServerConfig{
             .serverName = embyServer.name,
+            .tracearrServerName = std::nullopt,
             .url = embyServer.url,
             .apiKey = embyServer.apiKey,
             .trackerUrl = "",
