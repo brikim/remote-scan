@@ -23,4 +23,4 @@ namespace remote_scan
 
       std::unique_ptr<ScanImpl> pimpl_;
    };
-}
+} // namespace remote_scan

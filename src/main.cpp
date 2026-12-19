@@ -1,25 +1,27 @@
+#include <warp/log/log.h>
+
 #include "config-reader/config-reader.h"
 #include "remote-scan.h"
 #include "version.h"
 
-#include <warp/log/log.h>
-
-#include <atomic>
+#include <chrono>
 #include <csignal>
-#include <memory>
+#include <thread>
 
-std::unique_ptr<remote_scan::RemoteScan> REMOTE_SCAN;
-
-void signal_handler(int signal_num)
+namespace
 {
-   if ((signal_num == SIGINT || signal_num == SIGTERM)
-       && REMOTE_SCAN)
+   volatile std::sig_atomic_t shutdownRequested = 0;
+}
+
+static void signal_handler(int signal_num)
+{
+   if (signal_num == SIGINT || signal_num == SIGTERM)
    {
-      REMOTE_SCAN->ProcessShutdown();
+      shutdownRequested = 1;
    }
 }
 
-void init_logging(const std::shared_ptr<remote_scan::ConfigReader>& configReader)
+static void init_logging(const std::shared_ptr<remote_scan::ConfigReader>& configReader)
 {
    if (const auto* logPath = std::getenv("LOG_PATH");
        logPath)
@@ -34,8 +36,7 @@ void init_logging(const std::shared_ptr<remote_scan::ConfigReader>& configReader
       warp::AppriseLoggingConfig warpAppriseConfig{
          .url = appriseConfig.url,
          .key = appriseConfig.key,
-         .message_title = appriseConfig.title
-      };
+         .message_title = appriseConfig.title};
       warp::log::InitApprise(warpAppriseConfig);
    }
 
@@ -46,14 +47,16 @@ void init_logging(const std::shared_ptr<remote_scan::ConfigReader>& configReader
          .url = gotifyConfig.url,
          .key = gotifyConfig.key,
          .message_title = gotifyConfig.title,
-         .priority = gotifyConfig.priority
-      };
+         .priority = gotifyConfig.priority};
       warp::log::InitGotify(warpGotifyConfig);
    }
 }
 
 int main()
 {
+   std::signal(SIGINT, signal_handler);
+   std::signal(SIGTERM, signal_handler);
+
    auto configReader{std::make_shared<remote_scan::ConfigReader>()};
    if (configReader->IsConfigValid())
    {
@@ -70,13 +73,35 @@ int main()
 
    warp::log::Info("Remote Scan {} Starting", remote_scan::REMOTE_SCAN_VERSION);
 
-   REMOTE_SCAN = std::make_unique<remote_scan::RemoteScan>(configReader);
+   remote_scan::RemoteScan remoteScan(configReader);
+   std::jthread runThread([&remoteScan] { remoteScan.Run(); });
 
-   // Register to handle the required signals
-   std::signal(SIGINT, signal_handler);
-   std::signal(SIGTERM, signal_handler);
+   const auto startupState = remoteScan.WaitForStartup();
+   if (startupState != remote_scan::LifecycleState::Ready)
+   {
+      if (runThread.joinable())
+      {
+         runThread.join();
+      }
+      return 1;
+   }
 
-   REMOTE_SCAN->Run();
+   while (!shutdownRequested &&
+          remoteScan.GetLifecycleState() == remote_scan::LifecycleState::Ready)
+   {
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+   }
 
-   return 0;
+   if (shutdownRequested &&
+       remoteScan.GetLifecycleState() == remote_scan::LifecycleState::Ready)
+   {
+      remoteScan.RequestShutdown();
+   }
+
+   if (runThread.joinable())
+   {
+      runThread.join();
+   }
+
+   return remoteScan.GetLifecycleState() == remote_scan::LifecycleState::Completed ? 0 : 1;
 }

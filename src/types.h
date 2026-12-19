@@ -45,4 +45,4 @@ namespace remote_scan
       std::vector<ActiveMonitorPath> paths;
       std::filesystem::path lastPath;
    };
-}
+} // namespace remote_scan

@@ -1,12 +1,12 @@
 ﻿#include "notify.h"
 
+#include <warp/log/log-utils.h>
+#include <warp/log/log.h>
+#include <warp/utils.h>
+
 #include "config-reader/config-reader.h"
 #include "types.h"
 #include "version.h"
-
-#include <warp/log/log.h>
-#include <warp/log/log-utils.h>
-#include <warp/utils.h>
 
 #include <algorithm>
 #include <cctype>
@@ -27,8 +27,6 @@ namespace remote_scan
             .tracearrServerName = std::nullopt,
             .url = plexServer.url,
             .apiKey = plexServer.apiKey,
-            .trackerUrl = "",
-            .trackerApiKey = "",
             .mediaPath = ""});
       }
 
@@ -39,8 +37,6 @@ namespace remote_scan
             .tracearrServerName = std::nullopt,
             .url = embyServer.url,
             .apiKey = embyServer.apiKey,
-            .trackerUrl = "",
-            .trackerApiKey = "",
             .mediaPath = ""});
       }
 
@@ -73,7 +69,8 @@ namespace remote_scan
                            const ScanLibraryConfig& library,
                            bool dryRun)
    {
-      if (basePath.empty()) return false;
+      if (basePath.empty())
+         return false;
 
       auto* plexApi = apiManager_->GetPlexApi(library.server);
       if (!plexApi || plexApi->GetValid() == false)
@@ -150,7 +147,8 @@ namespace remote_scan
                            const ScanLibraryConfig& library,
                            bool dryRun)
    {
-      if (basePath.empty()) return false;
+      if (basePath.empty())
+         return false;
 
       auto* embyApi = apiManager_->GetEmbyApi(library.server);
       if (!embyApi || embyApi->GetValid() == false)
@@ -189,22 +187,21 @@ namespace remote_scan
             warp::EmbyUpdateType embyUpdateType;
             switch (path.effect)
             {
-               case EffectType::MODIFY:
-                  embyUpdateType = warp::EmbyUpdateType::MODIFIED;
-                  break;
-               case EffectType::DESTROY:
-                  embyUpdateType = warp::EmbyUpdateType::DELETED;
-                  break;
-               default:
-                  // For CREATE and RENAME, we want to trigger a CREATED update. Emby will handle the rest.
-                  embyUpdateType = warp::EmbyUpdateType::CREATED;
-                  break;
+            case EffectType::MODIFY:
+               embyUpdateType = warp::EmbyUpdateType::MODIFIED;
+               break;
+            case EffectType::DESTROY:
+               embyUpdateType = warp::EmbyUpdateType::DELETED;
+               break;
+            default:
+               // For CREATE and RENAME, we want to trigger a CREATED update. Emby will handle the rest.
+               embyUpdateType = warp::EmbyUpdateType::CREATED;
+               break;
             }
 
             mediaUpdates.emplace_back(warp::EmbyMediaUpdate{
                .path = warp::ReplaceMediaPath(path.path / path.fileName, basePath, library.mediaPath),
-               .type = embyUpdateType
-            });
+               .type = embyUpdateType});
          }
 
          if (!dryRun)
@@ -266,4 +263,4 @@ namespace remote_scan
          warp::log::Warning("No Servers Notified for monitor {}", monitor.scanName);
       }
    }
-}
+} // namespace remote_scan

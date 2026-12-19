@@ -1,232 +1,272 @@
-# Remotescan
-Remotescan replaces the default Plex, Emby and Jellyfin scan my library automatically function. The Remotescan docker container should be run on the PC where your media is stored. It will then be configured to notify your media server of any changes(New, Modify and Delete)
+# Remote Scan
+
+Remote Scan monitors configured directories for filesystem changes and asks Plex or Emby to refresh the affected media library or item. It is intended to run on the system that has direct access to the media, typically in Docker on Linux.
+
+Remote Scan is a C++ application. It uses filesystem watching (for example, inotify on Linux), groups changes for a configured settle period, applies a notification throttle, and sends updates to configured media servers.
+
 > [!NOTE]
-> 📝 The scan for new media function of your media server will not work over network shares(NFS or SAMBA).
+> Use a directly mounted/local media filesystem. Network filesystems such as NFS or SMB/Samba may not provide the filesystem events required for reliable monitoring.
 
-Uses iNotify to process file changes and notify Plex, Emby and/or Jellyfin.
+## Container usage
 
-Remotescan uses python to monitor defined folders, add new folders to monitor and remove deleted folders from monitor. Once a change is detected monitors will wait for a defined time before requesting the media server to scan for changes. This is done so that multiple new files being added do not flood the media server with scan requests.
+The application is started by the container entrypoint and reads `/config/config.conf` by default.
 
-## Installing Remotescan
-Remotescan offers a pre-compiled [docker image](https://hub.docker.com/repository/docker/brikim/remotescan/general)
+Example Compose configuration:
 
-### Usage
-Use docker compose to run Remotescan
-
-### compose.yml
 ```yaml
----
 services:
-  remotescan:
-    container_name: remote-scan
+  remote-scan:
     image: brikim/remote-scan:latest
+    container_name: remote-scan
     security_opt:
       - no-new-privileges:true
     environment:
-      - TZ=Etc/UTC
+      TZ: Etc/UTC
+      CONFIG_PATH: /config
+      LOG_PATH: /logs
     volumes:
-      - /docker/remotescan/config:/config:ro
-      - /docker/remotescan/logs:/logs
-      - /pathToMedia:/media:ro
+      - /docker/remote-scan/config:/config:ro
+      - /docker/remote-scan/logs:/logs
+      - /path/to/media:/media:ro
     restart: unless-stopped
 ```
 
-### Environment Variables
-| Env | Function |
-| :------- | :------------------------ |
-| TZ       | specify a timezone to use |
+The example mounts media read-only because Remote Scan only needs to watch and inspect it. The media paths in `config.conf` must use the paths visible inside the container.
 
-### Volume Mappings
-| Volume | Function |
-| :------- | :------------------------ |
-| /config  | Path to a folder containing config.yml used to setup Remote-Scan |
-| /logs    | Path to a folder to store Remote-Scan log files |
-| /media   | Path to your media files. Used to scan directories for changes |
+## Environment variables
 
-### Configuration File
-A configuration file is required to use Remote-Scan. Create a config.conf file in the volume mapped to /config
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `CONFIG_PATH` | Yes | Directory containing `config.conf`. The Docker image defaults this to `/config`. |
+| `LOG_PATH` | No | Directory for the file log. The Docker image defaults this to `/logs`. |
+| `TZ` | No | Container timezone. |
+| `REMOTE_SCAN_TEST_LOGS` | No | Set to any value to enable additional watcher test logs. |
 
-#### config.conf
-```yaml
+`CONFIG_PATH` and `LOG_PATH` are configured in the Dockerfile, but the application requires `CONFIG_PATH` to contain a readable `config.conf`.
+
+## Configuration
+
+Create `/config/config.conf`. It is JSON, not YAML.
+
+The following example demonstrates the fields used by the current implementation:
+
+```json
 {
-    "plex": [
-        {"server_name": "Server1", "url": "http://0.0.0.0:32400", "api_key": ""},
-        {"server_name": "Server2", "url": "http://0.0.0.0:32401", "api_key": ""}
-    ],
-
-    "emby": [
-        {"server_name": "Server1", "url": "http://0.0.0.0:8096", "api_key": ""},
-        {"server_name": "Server2", "url": "http://0.0.0.0:8097", "api_key": ""}
-    ],
-
-    "jellyfin": [
-        {"server_name": "Server1", "url": "http://0.0.0.0:8096", "api_key": ""},
-        {"server_name": "Server2", "url": "http://0.0.0.0:8097", "api_key": ""}
-    ],
-
-    "apprise_logging": {
-        "enabled": "True",
-        "url": "http://0.0.0.0:0",
-        "key": "apprise",
-        "message_title": "Test remote scan notification"
-    },
-    
-    "remote_scan": {
-        "seconds_before_notify": 90,
-        "seconds_between_notifies": 15,
-        
-        "scans": [
-            {
-                "name": "scanName", 
-                "plex": [
-                    {"server_name": "PlexServerNameFromAbove", "library": "Server1LibraryName"},
-                    {"server_name": "PlexServerNameFromAbove", "library": "Server2LibraryName"}
-                ],
-
-                "emby": [
-                   {"server_name": "EmbyServerNameFromAbove", "library": "Server1LibraryName"},
-                   {"server_name": "EmbyServerNameFromAbove", "library": "Server2LibraryName"}
-                ],
-
-                "jellyfin": [
-                    {"server_name": "JellyfinServerNameFromAbove", "library": "Server1LibraryName"},
-                    {"server_name": "JellyfinServerNameFromAbove", "library": "Server2LibraryName"}
-                ],
-
-                "paths": [
-                   { "path": "/media/Path1" },
-                   { "path": "/media/Path2" }
-                ]
-            },
-            {   
-                "name": "scanName2", 
-                "plex": [
-                    {"server_name": "PlexServerNameFromAbove", "library": "Server1LibraryName2"},
-                    {"server_name": "PlexServerNameFromAbove", "library": "Server2LibraryName2"}
-                ],
-
-                "emby": [
-                   {"server_name": "EmbyServerNameFromAbove", "library": "Server1LibraryName2"},
-                   {"server_name": "EmbyServerNameFromAbove", "library": "Server2LibraryName2"}
-                ],
-
-                "jellyfin": [
-                    {"server_name": "JellyfinServerNameFromAbove", "library": "Server1LibraryName2"},
-                    {"server_name": "JellyfinServerNameFromAbove", "library": "Server2LibraryName2"}
-                ],
-                
-                "paths": [
-                   { "path": "/media/Path1" },
-                   { "path": "/media/Path2" }
-                ]
-            }
-        ],
-
-        "ignore_folders": [
-            {"ignore_folder": "someFolderToIgnore1"},
-            {"ignore_folder": "someFolderToIgnore2"}
-        ],
-
-        "valid_file_extensions": [
-            {"extension": "mkv"},
-            {"extension": "mp4"},
-            {"extension": "mp3"},
-            {"extension": "ts"},
-            {"extension": "jpeg"},
-            {"extension": "png"},
-            {"extension": "nfo"},
-            {"extension": "flac"},
-            {"extension": "jpg"}
-        ]
+  "plex": [
+    {
+      "server_name": "PlexMain",
+      "url": "http://plex:32400",
+      "api_key": "replace-with-plex-token"
     }
+  ],
+  "emby": [
+    {
+      "server_name": "EmbyMain",
+      "url": "http://emby:8096",
+      "api_key": "replace-with-emby-api-key"
+    }
+  ],
+  "apprise_logging": {
+    "enabled": false,
+    "url": "",
+    "key": "",
+    "message_title": "Remote Scan"
+  },
+  "gotify_logging": {
+    "enabled": false,
+    "url": "",
+    "key": "",
+    "message_title": "Remote Scan",
+    "priority": 5
+  },
+  "remote_scan": {
+    "dry_run": false,
+    "seconds_before_notify": 90,
+    "seconds_between_notifies": 15,
+    "scans": [
+      {
+        "name": "Movies",
+        "base_path": "/media",
+        "paths_from_base": [
+          { "path": "Movies" },
+          { "path": "MovieImports" }
+        ],
+        "plex": [
+          {
+            "server_name": "PlexMain",
+            "library": "Movies",
+            "media_path": "/media"
+          }
+        ],
+        "emby": [
+          {
+            "server_name": "EmbyMain",
+            "library": "Movies",
+            "media_path": "/media"
+          }
+        ],
+        "jellyfin": []
+      }
+    ],
+    "ignore_folders": [
+      { "ignore_folder": "@eaDir" }
+    ],
+    "valid_file_extensions": [
+      { "extension": "mkv" },
+      { "extension": "mp4" },
+      { "extension": "nfo" }
+    ],
+    "image_extensions": [
+      { "extension": "jpg" },
+      { "extension": "jpeg" },
+      { "extension": "png" }
+    ]
+  }
 }
 ```
 
-#### Option Descriptions
-You only have to define the variables for servers in your system. For plex only define plex_url and plex_api_key in your file. The emby and jellyfin variables are not required.
-| Media Server | Function |
-| :----------- | :------------------------ |
-| plex               | Plex configuration for one or multiple servers |
-| emby               | Emby configuration for one or multiple servers |
-| jellyfin           | Emby configuration for one or multiple servers |
+### Top-level servers
 
-##### Plex
-| Plex Server | Function |
-| :----------- | :------------------------ |
-| server_name        | Name of this plex server to use as reference in this file |
-| url                | Url to your plex server (Make sure you include the port if not reverse proxy) |
-| api_key            | API Key to access this plex server |
+| Field | Purpose |
+| --- | --- |
+| `plex` | Named Plex servers. |
+| `emby` | Named Emby servers. |
+| `apprise_logging` | Optional Apprise logging integration. |
+| `gotify_logging` | Optional Gotify logging integration. |
+| `remote_scan` | Watch and notification settings. |
 
-##### Emby
-| Emby Server | Function |
-| :----------- | :------------------------ |
-| server_name        | Name of this emby server to use as reference in this file |
-| url                | Url to your emby server (Make sure you include the port if not reverse proxy) |
-| api_key            | API Key to access this emby server |
+A server name is used to reference that server from a scan.
 
-##### Jellyfin
-| Jellyfin Server | Function |
-| :----------- | :------------------------ |
-| server_name        | Name of this jellyfin server to use as reference in this file |
-| url                | Url to your jellyfin server (Make sure you include the port if not reverse proxy) |
-| api_key            | API Key to access this jellyfin server |
+### Server entries
 
-#### Apprise Logging
-Not required unless wanting to send Warnings or Errors to Apprise
-| Apprise | Function |
-| :--------------- | :------------------------ |
-| enabled          | Enable the function with 'True' |
-| url              | Url including port to your apprise server |
-| key              | Key to be used to send notifications |
-| message_title    | Title to put in the title bar of the message |
-
-#### Remotescan configuration
-
-| Remotescan | Function |
-| :--------------- | :------------------------ |
-| seconds_before_notify    | How long to wait after changes detected before sending scan request to media servers. Not required. Default: 90 |
-| seconds_between_notifies | How many seconds to wait between media server scan requests. Not required. Default: 15 |
-
-1 to many scans can be defined as a list
-| Scans | Function |
-| :--------------- | :------------------------ |
-| name             | Unique name defined for this scan |
-| plex             | Plex section to notify one to many plex servers of updates or changes. Not required. |
-| emby             | Emby section to notify one to many emby servers of updates or changes. Not required. |
-| jellyfin         | Jellyfin section to notify one to many jellyfin servers of updates or changes. Not required. |
-| paths            | A list of physical paths defined by container_path to monitor for this scan. Paths should be based off of mounted volume /media or other as defined by user. Multiple paths needed if media server library consists of multiple paths |
-
-##### Scan configuration Plex
-| Plex Scan Configuration | Function |
-| :----------- | :------------------------ |
-| server_name        | Name of this plex server from the configured plex servers |
-| library            | Plex library to notify of changes to this scan |
-
-##### Scan configuration Emby
-| Emby Scan Configuration | Function |
-| :----------- | :------------------------ |
-| server_name        | Name of this emby server from the configured emby servers |
-| library            | Emby library to notify of changes to this scan |
-
-##### Scan configuration Jellyfin
-| Jellyfin Scan Configuration | Function |
-| :----------- | :------------------------ |
-| server_name        | Name of this jellyfin server from the configured jellyfin servers |
-| library            | Jellyfin library to notify of changes to this scan |
-
-#### Ignore Folders
-Optional. List of folders to ignore.
+```json
+{
+  "server_name": "PlexMain",
+  "url": "http://plex:32400",
+  "api_key": "token"
+}
 ```
-**WARNING**
-Be careful with the name! If it is too generic the folder may get ignored for the monitors.
-```
-An example usage would be for synology NAS ignore @eaDir folders
-| Ignore folders | Function |
-| :--------------- | :------------------------ |
-| ignore_folder    | Ignore updates for paths containing the folder |
 
-#### Valid File Extensions
-Optional. List of valid file extensions that must be in the folder to notify media servers to re-scan
-| Valid File Extension | Function |
-| :--------------- | :------------------------ |
-| valid_file_extensions    | A comma separated list of extensions. If defined the monitor has to detect a change to this type of file before notifying media servers |
+- `server_name`: unique name referenced by scans.
+- `url`: server base URL, including the port if required.
+- `api_key`: authentication token/API key.
+
+The configuration reader may contain Jellyfin fields, but Jellyfin notifications are not currently implemented. Jellyfin entries should not be used as a functioning notification target.
+
+### Remote Scan settings
+
+| Field | Purpose | Default |
+| --- | --- | --- |
+| `dry_run` | Logs notifications without sending media-server refresh requests. | `false` |
+| `seconds_before_notify` | Settle time after the last relevant change before processing it. | `90` |
+| `seconds_between_notifies` | Minimum interval enforced between monitor notifications. | `15` |
+| `scans` | One or more sets of watched paths and destinations. | required |
+| `ignore_folders` | Path components that should be ignored. | optional |
+| `valid_file_extensions` | File extensions that count as media changes. Empty means no extension allow-list. | optional |
+| `image_extensions` | Extensions treated as images for Emby refresh behavior. | optional |
+
+Use JSON booleans (`true`/`false`) and JSON numbers. Quoted values such as `"True"` or `"30"` are not the intended types.
+
+### Scan entries
+
+Each scan has:
+
+| Field | Purpose |
+| --- | --- |
+| `name` | Unique name used to associate filesystem events with notification configuration. |
+| `base_path` | Container-visible base path. |
+| `paths_from_base` | Relative paths beneath `base_path` to watch. |
+| `plex` | Plex libraries to notify. Optional. |
+| `emby` | Emby libraries to notify. Optional. |
+
+Example watched path:
+
+```json
+{
+  "base_path": "/media",
+  "paths_from_base": [
+    { "path": "Movies" }
+  ]
+}
+```
+
+Each watched relative path must resolve to an existing directory. Paths that do not exist when startup completes are not watched.
+
+### Library entries
+
+Plex and Emby scan entries use:
+
+```json
+{
+  "server_name": "PlexMain",
+  "library": "Movies",
+  "media_path": "/media"
+}
+```
+
+- `server_name`: name from the corresponding top-level server list.
+- `library`: media-server library name or identifier, depending on the integration's lookup behavior.
+- `media_path`: container/media host path mapping used to translate watched paths for the media server.
+
+The exact `media_path` replacement is integration-specific. Configuring the path visible in Remote Scan and the corresponding server-visible path correctly is important.
+
+### Ignore folders
+
+```json
+"ignore_folders": [
+  { "ignore_folder": "@eaDir" }
+]
+```
+
+An ignore entry is matched against path components. Choose names carefully; broad names can suppress unrelated directories.
+
+### Logging
+
+File logging is enabled when `LOG_PATH` is set. Additional Apprise or Gotify destinations can be enabled in the configuration.
+
+Apprise:
+
+| Field | Purpose |
+| --- | --- |
+| `enabled` | Enable Apprise logging. |
+| `url` | Apprise destination URL. |
+| `key` | Destination/configuration key. |
+| `message_title` | Notification title. |
+
+Gotify:
+
+| Field | Purpose |
+| --- | --- |
+| `enabled` | Enable Gotify logging. |
+| `url` | Gotify destination URL. |
+| `key` | Gotify application token. |
+| `message_title` | Notification title. |
+| `priority` | Gotify priority. |
+
+## Notification behavior
+
+On relevant create, modify, rename, or delete events, Remote Scan adds or updates an in-memory monitor entry. It waits for the configured settle period and notification throttle before notifying media servers.
+
+- **Plex:** the integration identifies a library and requests a scan of optimized affected paths.
+- **Emby:** directory changes or image-file changes may request a full library scan; other file changes can be sent as media updates.
+- **Dry run:** notification calls are skipped, while the relevant behavior can still be logged.
+
+The application has no config reload/restart-on-change behavior documented or implemented; restart the container after changing `config.conf`.
+
+## Current limitations
+
+- Jellyfin configuration and documentation exist, but Jellyfin notification is not implemented.
+- Configuration is read at startup.
+- Unknown JSON keys are ignored.
+- Application-level semantic validation is limited.
+- The container is not a complete operator diagnostic environment.
+- Network-mounted filesystems may not emit reliable filesystem events.
+
+## Troubleshooting
+
+- **Application exits with “Config file not valid”:** verify that `/config/config.conf` exists and is valid JSON.
+- **No directories are watched:** verify `base_path / paths_from_base` resolves to existing paths inside the container.
+- **No media-server notification:** verify server names, URLs/API keys, library names, and `media_path`.
+- **Notifications happen too slowly:** review `seconds_before_notify` and `seconds_between_notifies`.
+- **Filesystem changes are missed:** verify direct local mounts and container read access.
+- **Dry-run behavior:** set `dry_run: false` before expecting refresh requests.

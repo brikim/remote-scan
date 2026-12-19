@@ -1,11 +1,11 @@
 ﻿#include "monitor.h"
 
+#include <warp/log/log-utils.h>
+#include <warp/log/log.h>
+#include <warp/utils.h>
+
 #include "config-reader/config-reader.h"
 #include "types.h"
-
-#include <warp/log/log.h>
-#include <warp/log/log-utils.h>
-#include <warp/utils.h>
 
 #include <algorithm>
 #include <cctype>
@@ -88,11 +88,13 @@ namespace remote_scan
             }
 
             // Always check stopToken after waking up from a wait.
-            if (stopToken.stop_requested()) break;
+            if (stopToken.stop_requested())
+               break;
 
             // Helper to calculate the earliest possible time we can process the oldest item.
             auto getNextWakeTime = [&]() -> std::chrono::system_clock::time_point {
-               if (activeMonitors_.empty()) return std::chrono::system_clock::now();
+               if (activeMonitors_.empty())
+                  return std::chrono::system_clock::now();
 
                auto oldest = std::ranges::min_element(activeMonitors_, {}, &ActiveMonitor::time);
                auto readyAt = oldest->time + settleDelay;
@@ -108,7 +110,8 @@ namespace remote_scan
             {
                workCv_.wait_until(lock, stopToken, wakeTime, [] { return false; });
 
-               if (stopToken.stop_requested()) break;
+               if (stopToken.stop_requested())
+                  break;
 
                // Re-evaluate conditions after waking up.
                // New items might have been added that pushed the 'wakeTime' further out.
@@ -146,10 +149,18 @@ namespace remote_scan
       std::string effectType;
       switch (monitor.effect)
       {
-         case EffectType::RENAME: effectType = "Rename"; break;
-         case EffectType::CREATE: effectType = "Create"; break;
-         case EffectType::DESTROY: effectType = "Delete"; break;
-         default: effectType = "Modify"; break;
+      case EffectType::RENAME:
+         effectType = "Rename";
+         break;
+      case EffectType::CREATE:
+         effectType = "Create";
+         break;
+      case EffectType::DESTROY:
+         effectType = "Delete";
+         break;
+      default:
+         effectType = "Modify";
+         break;
       }
       warp::log::Info("{} Scan moved to {} {} {}",
                       warp::GetAnsiText("-->", ANSI_MONITOR_ADDED),
@@ -173,8 +184,7 @@ namespace remote_scan
          .path = fileMonitor.path,
          .fileName = fileMonitor.filename,
          .effect = fileMonitor.effect,
-         .displayFullPath = std::move(displayFullPath)
-      });
+         .displayFullPath = std::move(displayFullPath)});
       LogMonitorAdded(fileMonitor.scanName, newPath);
    }
 
@@ -205,8 +215,7 @@ namespace remote_scan
             .path = fileMonitor.path,
             .fileName = fileMonitor.filename,
             .effect = fileMonitor.effect,
-            .displayFullPath = std::move(displayFullPath)
-         });
+            .displayFullPath = std::move(displayFullPath)});
          LogMonitorAdded(fileMonitor.scanName, newPath);
       }
    }
@@ -216,7 +225,7 @@ namespace remote_scan
       std::unique_lock lock(workLock_);
 
       auto monitorIter = std::ranges::find_if(activeMonitors_,
-          [&fileMonitor](const auto& monitor) { return monitor.scanName == fileMonitor.scanName; });
+                                              [&fileMonitor](const auto& monitor) { return monitor.scanName == fileMonitor.scanName; });
 
       if (monitorIter != activeMonitors_.end())
       {
@@ -243,7 +252,8 @@ namespace remote_scan
    bool Monitor::GetFileImage(const std::filesystem::path& filename) const
    {
       auto ext = filename.extension();
-      if (ext.empty()) return false;
+      if (ext.empty())
+         return false;
 
       std::string lowerExt = warp::ToLower(ext.string());
       return validImageExtensions_.contains(lowerExt);
@@ -251,10 +261,12 @@ namespace remote_scan
 
    bool Monitor::GetFileExtensionValid(const std::filesystem::path& filename) const
    {
-      if (validExtensions_.empty()) return true;
+      if (validExtensions_.empty())
+         return true;
 
       auto ext = filename.extension();
-      if (ext.empty()) return false;
+      if (ext.empty())
+         return false;
 
       std::string lowerExt = warp::ToLower(ext.string());
       return validExtensions_.contains(lowerExt);
@@ -263,12 +275,9 @@ namespace remote_scan
    void Monitor::Process(const FileMonitorData& fileMonitor)
    {
       // Is the scan path valid and this is a destroy or the file being added has a valid extension
-      if (GetScanPathValid(fileMonitor.path)
-          && (fileMonitor.isDirectory
-              || GetFileExtensionValid(fileMonitor.filename)
-              || GetFileImage(fileMonitor.filename)))
+      if (GetScanPathValid(fileMonitor.path) && (fileMonitor.isDirectory || GetFileExtensionValid(fileMonitor.filename) || GetFileImage(fileMonitor.filename)))
       {
          AddFileMonitor(fileMonitor);
       }
    }
-}
+} // namespace remote_scan

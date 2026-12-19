@@ -1,10 +1,10 @@
 #pragma once
 
-#include "config-reader/config-reader-types.h"
-#include "types.h"
-
 #include <warp/api/api-manager.h>
 #include <warp/types.h>
+
+#include "config-reader/config-reader-types.h"
+#include "types.h"
 
 #include <filesystem>
 #include <memory>
@@ -40,4 +40,4 @@ namespace remote_scan
       std::unique_ptr<warp::ApiManager> apiManager_;
       std::function<bool(const std::filesystem::path)> getImageFunc_;
    };
-}
+} // namespace remote_scan

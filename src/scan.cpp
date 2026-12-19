@@ -1,14 +1,14 @@
 ﻿#include "scan.h"
 
+#include <warp/log/log-utils.h>
+#include <warp/log/log.h>
+
 #include "config-reader/config-reader-types.h"
 #include "types.h"
 
-#include <warp/log/log.h>
-#include <warp/log/log-utils.h>
-#include <wtr/watcher.hpp>
-
 #include <cstdlib>
 #include <list>
+#include <wtr/watcher.hpp>
 
 namespace remote_scan
 {
@@ -50,33 +50,29 @@ namespace remote_scan
             // we need to send a DESTROY for the old path and a CREATE for the new path.
             auto oldIsDirectory = GetIsDirectory(wtr::event::effect_type::destroy, e.path_type, e.path_name);
             fileMonitorFunc(FileMonitorData{
-                     .scanName = scanName,
-                     .path = oldIsDirectory ? e.path_name : e.path_name.parent_path(),
-                     .filename = oldIsDirectory ? "" : e.path_name.filename(),
-                     .isDirectory = oldIsDirectory,
-                     .effect = EffectType::DESTROY
-             });
+               .scanName = scanName,
+               .path = oldIsDirectory ? e.path_name : e.path_name.parent_path(),
+               .filename = oldIsDirectory ? "" : e.path_name.filename(),
+               .isDirectory = oldIsDirectory,
+               .effect = EffectType::DESTROY});
 
             auto newIsDirectory = GetIsDirectory(wtr::event::effect_type::create, e.path_type, e.associated->path_name);
             fileMonitorFunc(FileMonitorData{
-                     .scanName = scanName,
-                     .path = newIsDirectory ? e.associated->path_name : e.associated->path_name.parent_path(),
-                     .filename = newIsDirectory ? "" : e.associated->path_name.filename(),
-                     .isDirectory = newIsDirectory,
-                     .effect = EffectType::CREATE
-             });
-
+               .scanName = scanName,
+               .path = newIsDirectory ? e.associated->path_name : e.associated->path_name.parent_path(),
+               .filename = newIsDirectory ? "" : e.associated->path_name.filename(),
+               .isDirectory = newIsDirectory,
+               .effect = EffectType::CREATE});
          }
          else
          {
             auto isDirectory = GetIsDirectory(e.effect_type, e.path_type, e.path_name);
             fileMonitorFunc(FileMonitorData{
-                     .scanName = scanName,
-                     .path = isDirectory ? e.path_name : e.path_name.parent_path(),
-                     .filename = isDirectory ? "" : e.path_name.filename(),
-                     .isDirectory = isDirectory,
-                     .effect = EffectType::CREATE
-             });
+               .scanName = scanName,
+               .path = isDirectory ? e.path_name : e.path_name.parent_path(),
+               .filename = isDirectory ? "" : e.path_name.filename(),
+               .isDirectory = isDirectory,
+               .effect = EffectType::CREATE});
          }
       }
 
@@ -89,7 +85,7 @@ namespace remote_scan
               e.effect_type == wtr::event::effect_type::create ||
               e.effect_type == wtr::event::effect_type::modify ||
               e.effect_type == wtr::event::effect_type::destroy) &&
-                   e.path_type != wtr::event::path_type::watcher)
+             e.path_type != wtr::event::path_type::watcher)
          {
             if (testLogEnabled)
             {
@@ -97,24 +93,23 @@ namespace remote_scan
                                warp::GetTag("effect", wtr::to<std::string>(e.effect_type)),
                                warp::GetTag("type", wtr::to<std::string>(e.path_type)),
                                warp::GetTag("path", e.path_name.generic_string()));
-
             }
 
             EffectType effectType;
             switch (e.effect_type)
             {
-               case wtr::event::effect_type::rename:
-                  effectType = EffectType::RENAME;
-                  break;
-               case wtr::event::effect_type::create:
-                  effectType = EffectType::CREATE;
-                  break;
-               case wtr::event::effect_type::destroy:
-                  effectType = EffectType::DESTROY;
-                  break;
-               default:
-                  effectType = EffectType::MODIFY;
-                  break;
+            case wtr::event::effect_type::rename:
+               effectType = EffectType::RENAME;
+               break;
+            case wtr::event::effect_type::create:
+               effectType = EffectType::CREATE;
+               break;
+            case wtr::event::effect_type::destroy:
+               effectType = EffectType::DESTROY;
+               break;
+            default:
+               effectType = EffectType::MODIFY;
+               break;
             }
 
             if (effectType == EffectType::RENAME)
@@ -130,8 +125,7 @@ namespace remote_scan
                   .path = isDirectory ? e.path_name : e.path_name.parent_path(),
                   .filename = isDirectory ? "" : e.path_name.filename(),
                   .isDirectory = isDirectory,
-                  .effect = effectType
-               });
+                  .effect = effectType});
             }
          }
          return true;
@@ -149,7 +143,8 @@ namespace remote_scan
    void Scan::Init(const ScanConfig& config, const std::function<void(const FileMonitorData& fileMonitor)>& fileMonitorFunc)
    {
       bool testLogEnabled = false;
-      if (std::getenv("REMOTE_SCAN_TEST_LOGS")) testLogEnabled = true;
+      if (std::getenv("REMOTE_SCAN_TEST_LOGS"))
+         testLogEnabled = true;
 
       for (const auto& pathConfig : config.pathsFromBase)
       {
@@ -159,7 +154,10 @@ namespace remote_scan
             auto processEventFunc = [this, scanName = config.name, testLogEnabled, fileMonitorFunc](const wtr::event& e) { return pimpl_->ProcessEvent(e, scanName, testLogEnabled, fileMonitorFunc); };
             pimpl_->activeWatches.emplace_back(fullPath, processEventFunc);
 
-            warp::log::Trace("Started watch for {} on path {}", config.name, fullPath.generic_string());
+            if (testLogEnabled)
+               warp::log::Info("[TEST] Started watch for {} on path {}", config.name, fullPath.generic_string());
+            else
+               warp::log::Trace("Started watch for {} on path {}", config.name, fullPath.generic_string());
          }
       }
    }
@@ -168,4 +166,4 @@ namespace remote_scan
    {
       pimpl_->activeWatches.clear();
    }
-}
+} // namespace remote_scan

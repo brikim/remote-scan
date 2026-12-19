@@ -1,22 +1,16 @@
 ﻿#include "remote-scan.h"
 
+#include <warp/log/log-utils.h>
+#include <warp/log/log.h>
+
 #include "config-reader/config-reader.h"
 #include "types.h"
 
-#include <warp/log/log.h>
-#include <warp/log/log-utils.h>
-
-#include <algorithm>
 #include <condition_variable>
 #include <mutex>
 
 namespace remote_scan
 {
-   namespace
-   {
-      constexpr std::string_view APP_NAME("Remote-Scan");
-   };
-
    RemoteScan::RemoteScan(std::shared_ptr<ConfigReader> configReader)
       : monitor_(configReader)
       , scanConfig_(configReader->GetRemoteScanConfig())
@@ -47,6 +41,8 @@ namespace remote_scan
 
    void RemoteScan::CleanupShutdown()
    {
+      cronScheduler_.Shutdown();
+
       warp::log::Info("Removing directory watches");
       for (auto& scan : scans_)
       {
@@ -58,37 +54,104 @@ namespace remote_scan
 
    void RemoteScan::Run()
    {
-      // Add any needed tasks to the scheduler
-      AddTasksToScheduler();
-
-      if (!cronScheduler_.Start())
+      try
       {
-         warp::log::Critical("No enabled services");
-         return;
+         AddTasksToScheduler();
+
+         if (!cronScheduler_.Start())
+         {
+            warp::log::Critical("No enabled services");
+            MarkFailed();
+            return;
+         }
+
+         SetupScans();
+         monitor_.Run();
+         MarkReady();
+
+         std::mutex m;
+         std::unique_lock lk(m);
+         std::condition_variable_any shutdownCv;
+         shutdownCv.wait(lk, stopSource_.get_token(), [] { return false; });
+
+         CleanupShutdown();
+
+         warp::log::Info("Run has completed");
+         MarkCompleted();
       }
-
-      // Setup all the scans from the configuration
-      SetupScans();
-
-      monitor_.Run();
-
-      // Hold the main thread until shutdown
-      std::mutex m;
-      std::unique_lock lk(m);
-      std::condition_variable_any().wait(lk, stopSource_.get_token(), [] { return false; });
-
-      // Clean up all threads before shutting down
-      CleanupShutdown();
-
-      warp::log::Info("Run has completed");
+      catch (const std::exception& ex)
+      {
+         warp::log::Critical("Remote Scan failed: {}", ex.what());
+         try
+         {
+            CleanupShutdown();
+         }
+         catch (const std::exception& cleanupEx)
+         {
+            warp::log::Critical("Remote Scan cleanup failed: {}", cleanupEx.what());
+         }
+         MarkFailed();
+      }
+      catch (...)
+      {
+         warp::log::Critical("Remote Scan failed with an unknown exception");
+         try
+         {
+            CleanupShutdown();
+         }
+         catch (...)
+         {
+            warp::log::Critical("Remote Scan cleanup failed with an unknown exception");
+         }
+         MarkFailed();
+      }
    }
 
-   void RemoteScan::ProcessShutdown()
+   void RemoteScan::RequestShutdown()
    {
       warp::log::Info("Shutdown request received");
-
-      cronScheduler_.Shutdown();
-
       stopSource_.request_stop();
    }
-}
+
+   LifecycleState RemoteScan::WaitForStartup()
+   {
+      std::unique_lock lock(lifecycleMutex_);
+      lifecycleCv_.wait(lock, [this] {
+         return lifecycleState_ != LifecycleState::Starting;
+      });
+      return lifecycleState_;
+   }
+
+   LifecycleState RemoteScan::GetLifecycleState() const
+   {
+      std::lock_guard lock(lifecycleMutex_);
+      return lifecycleState_;
+   }
+
+   void RemoteScan::MarkReady()
+   {
+      {
+         std::lock_guard lock(lifecycleMutex_);
+         lifecycleState_ = LifecycleState::Ready;
+      }
+      lifecycleCv_.notify_all();
+   }
+
+   void RemoteScan::MarkFailed()
+   {
+      {
+         std::lock_guard lock(lifecycleMutex_);
+         lifecycleState_ = LifecycleState::Failed;
+      }
+      lifecycleCv_.notify_all();
+   }
+
+   void RemoteScan::MarkCompleted()
+   {
+      {
+         std::lock_guard lock(lifecycleMutex_);
+         lifecycleState_ = LifecycleState::Completed;
+      }
+      lifecycleCv_.notify_all();
+   }
+} // namespace remote_scan

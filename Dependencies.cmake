@@ -1,6 +1,6 @@
 # Version Definitions
-set(WARP_VERSION     v2.3.3)
-set(GLAZE_VERSION    v8.0.0)
+set(WARP_VERSION     v2.4.16)
+set(GLAZE_VERSION    v9.1.0)
 set(WATCHER_VERSION  0.14.5)
 
 # Repository URLs (optional, but good for one-spot editing)

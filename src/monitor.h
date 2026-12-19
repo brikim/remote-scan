@@ -1,11 +1,11 @@
 #pragma once
 
+#include <warp/log/log-types.h>
+#include <warp/types.h>
+
 #include "config-reader/config-reader-types.h"
 #include "notify.h"
 #include "types.h"
-
-#include <warp/log/log-types.h>
-#include <warp/types.h>
 
 #include <chrono>
 #include <condition_variable>
@@ -65,4 +65,4 @@ namespace remote_scan
       std::chrono::system_clock::time_point lastNotifyTime_{std::chrono::system_clock::now() - std::chrono::hours(24)};
       std::jthread workThread_;
    };
-}
+} // namespace remote_scan

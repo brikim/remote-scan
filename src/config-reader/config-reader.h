@@ -30,4 +30,4 @@ namespace remote_scan
       bool configValid_{false};
       ConfigData configData_;
    };
-}
+} // namespace remote_scan

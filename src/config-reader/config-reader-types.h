@@ -1,8 +1,7 @@
 #pragma once
 
-#include <glaze/glaze.hpp>
-
 #include <filesystem>
+#include <glaze/glaze.hpp>
 #include <string>
 #include <vector>
 
@@ -16,11 +15,13 @@ namespace remote_scan
 
       struct glaze
       {
+         // clang-format off
          static constexpr auto value = glz::object(
             "server_name", &ServerConfig::name,
             "url", &ServerConfig::url,
             "api_key", &ServerConfig::apiKey
          );
+         // clang-format on
       };
    };
 
@@ -33,12 +34,14 @@ namespace remote_scan
 
       struct glaze
       {
+         // clang-format off
          static constexpr auto value = glz::object(
             "enabled", &AppriseLoggingConfig::enabled,
             "url", &AppriseLoggingConfig::url,
             "key", &AppriseLoggingConfig::key,
             "message_title", &AppriseLoggingConfig::title
          );
+         // clang-format on
       };
    };
 
@@ -52,6 +55,7 @@ namespace remote_scan
 
       struct glaze
       {
+         // clang-format off
          static constexpr auto value = glz::object(
             "enabled", &GotifyLoggingConfig::enabled,
             "url", &GotifyLoggingConfig::url,
@@ -59,6 +63,7 @@ namespace remote_scan
             "message_title", &GotifyLoggingConfig::title,
             "priority", &GotifyLoggingConfig::priority
          );
+         // clang-format on
       };
    };
 
@@ -70,11 +75,13 @@ namespace remote_scan
 
       struct glaze
       {
+         // clang-format off
          static constexpr auto value = glz::object(
             "server_name", &ScanLibraryConfig::server,
             "library", &ScanLibraryConfig::library,
             "media_path", &ScanLibraryConfig::mediaPath
          );
+         // clang-format on
       };
    };
 
@@ -84,10 +91,12 @@ namespace remote_scan
 
       struct glaze
       {
+         // clang-format off
          static constexpr auto value = glz::object(
             "path", &ScanConfigPath::path
          );
       };
+      // clang-format on
    };
 
    struct ScanConfig
@@ -101,6 +110,7 @@ namespace remote_scan
 
       struct glaze
       {
+         // clang-format off
          static constexpr auto value = glz::object(
             "name", &ScanConfig::name,
             "plex", &ScanConfig::plexLibraries,
@@ -109,6 +119,7 @@ namespace remote_scan
             "base_path", &ScanConfig::basePath,
             "paths_from_base", &ScanConfig::pathsFromBase
          );
+         // clang-format on
       };
    };
 
@@ -118,9 +129,11 @@ namespace remote_scan
 
       struct glaze
       {
+         // clang-format off
          static constexpr auto value = glz::object(
             "ignore_folder", &RemoteScanIgnoreFolder::folder
          );
+         // clang-format on
       };
    };
 
@@ -130,10 +143,12 @@ namespace remote_scan
 
       struct glaze
       {
+         // clang-format off
          static constexpr auto value = glz::object(
             "extension", &RemoteScanFileExtension::extension
          );
       };
+      // clang-format on
    };
 
    struct RemoteScanConfig
@@ -148,6 +163,7 @@ namespace remote_scan
 
       struct glaze
       {
+         // clang-format off
          static constexpr auto value = glz::object(
             "dry_run", &RemoteScanConfig::dryRun,
             "seconds_before_notify", &RemoteScanConfig::secondsBeforeNotify,
@@ -157,6 +173,7 @@ namespace remote_scan
             "valid_file_extensions", &RemoteScanConfig::validFileExtensions,
             "image_extensions", &RemoteScanConfig::imageExtensions
          );
+         // clang-format on
       };
    };
 
@@ -171,6 +188,7 @@ namespace remote_scan
 
       struct glaze
       {
+         // clang-format off
          static constexpr auto value = glz::object(
             "plex", &ConfigData::plexServers,
             "emby", &ConfigData::embyServers,
@@ -179,6 +197,7 @@ namespace remote_scan
             "gotify_logging", &ConfigData::gotifyLogging,
             "remote_scan", &ConfigData::remoteScan
          );
+         // clang-format on
       };
    };
-}
+} // namespace remote_scan

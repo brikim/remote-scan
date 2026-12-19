@@ -1,7 +1,7 @@
 #include "config-reader.h"
 
-#include <warp/log/log.h>
 #include <warp/log/log-utils.h>
+#include <warp/log/log.h>
 
 #include <cstdlib>
 #include <filesystem>
@@ -35,13 +35,15 @@ namespace remote_scan
          return;
       }
 
-      if (auto ec = glz::read_file_json < glz::opts{.error_on_unknown_keys = false} > (
-         configData_,
-         pathFileName.string(),
-         std::string{}))
+      if (auto ec = glz::read_file_json<glz::opts{.error_on_unknown_keys = false}>(
+             configData_,
+             pathFileName.string(),
+             std::string{}))
       {
          warp::log::Warning("{} - Glaze Error: {} (File: {})",
-                            __func__, static_cast<int>(ec.ec), pathFileName.string());
+                            __func__,
+                            static_cast<int>(ec.ec),
+                            pathFileName.string());
          return;
       }
 
@@ -97,4 +99,4 @@ namespace remote_scan
    {
       return configData_.remoteScan.imageExtensions;
    }
-}
+} // namespace remote_scan
